@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String          @id @default(cuid())
+  email        String          @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime        @default(now())
+  results      Result[]
+  bests        PersonalBest[]
+  themes       Theme[]
+  streak       DailyStreak?
+  raceResults  RaceResult[]
+}
+
+model Result {
+  id          String   @id @default(cuid())
+  userId      String
+  config      String
+  wpm         Float
+  rawWpm      Float
+  accuracy    Float
+  consistency Float
+  elapsedMs   Int
+  samples     String
+  resultHash  String
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model PersonalBest {
+  id        String   @id @default(cuid())
+  userId    String
+  configKey String
+  wpm       Float
+  resultId  String
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, configKey])
+}
+
+model Theme {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  variables String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DailyStreak {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  currentStreak Int     @default(0)
+  bestStreak   Int      @default(0)
+  lastTestDate String?
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RaceRoom {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  status    String   @default("waiting")
+  startedAt DateTime?
+  createdAt DateTime @default(now())
+  results   RaceResult[]
+}
+
+model RaceResult {
+  id        String   @id @default(cuid())
+  roomId    String
+  userId    String
+  wpm       Float
+  accuracy  Float
+  createdAt DateTime @default(now())
+  room      RaceRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

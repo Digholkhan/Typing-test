@@ -1,0 +1,23 @@
+{
+  "name": "typeflow",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n web,server -c cyan,magenta \"npm:dev --workspace @typeflow/web\" \"npm:dev --workspace @typeflow/server\"",
+    "dev:web": "npm run dev --workspace @typeflow/web",
+    "dev:server": "npm run dev --workspace @typeflow/server",
+    "build": "npm run build --workspace @typeflow/shared && npm run build --workspace @typeflow/server && npm run build --workspace @typeflow/web",
+    "test": "npm run test --workspace @typeflow/shared && npm run test --workspace @typeflow/web && npm run test --workspace @typeflow/server",
+    "lint": "npm run lint --workspaces --if-present",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  }
+}
