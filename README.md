@@ -90,7 +90,7 @@ See [.env.example](./.env.example). `VITE_API_URL` documents the frontend API or
 
 ## Deploy
 
-Deploy `apps/web` as a static Vite site to Vercel (build command `npm run build --workspace @typeflow/web`, output `apps/web/dist`) and configure SPA rewrites to `/`. Deploy `apps/server` to Render or Railway with build command `npm run build --workspace @typeflow/shared && npm run build --workspace @typeflow/server`, start command `npm run start --workspace @typeflow/server`, a persistent PostgreSQL database, and the environment variables above. For production database usage, switch the Prisma datasource provider from SQLite to PostgreSQL and regenerate/migrate the client. Configure CORS and Socket.IO origin to the exact frontend URL.
+Deploy the repository root to Vercel with the Root Directory set to the repository root; [vercel.json](./vercel.json) builds the shared workspace and web app, publishes `apps/web/dist`, and rewrites SPA routes. Set `VITE_API_URL` to the deployed API origin if using accounts or synced features. The Express and Socket.IO server is not included in this static Vercel deployment; deploy `apps/server` to Render or Railway with build command `npm run build --workspace @typeflow/shared && npm run build --workspace @typeflow/server`, start command `npm run start --workspace @typeflow/server`, a persistent PostgreSQL database, and the environment variables above. For production database usage, switch the Prisma datasource provider from SQLite to PostgreSQL and regenerate/migrate the client. Configure CORS and Socket.IO origin to the exact frontend URL.
 
 ## Notes on scope
 
