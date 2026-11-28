@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BarChart, Bar, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { RotateCcw, Share2, Sparkles } from "lucide-react";
 import { calculateMetrics, type ResultRecord, type TestConfig } from "@typeflow/shared";
 import { makeWords, quotes } from "../data/content";
 import { useAppStore } from "../store/useAppStore";
+import { apiRequest } from "../api/client";
 
 type Session = { words: string[]; typed: string[]; current: string; startedAt: number | null; endedAt: number | null; keystrokes: Array<{ key: string; at: number; correct: boolean }> };
 const modeOptions = ["time", "words", "quote", "zen", "custom"] as const;
@@ -31,6 +32,7 @@ export default function TestPage() {
   const setConfig = useAppStore((state) => state.setConfig);
   const addResult = useAppStore((state) => state.addResult);
   const results = useAppStore((state) => state.results);
+  const user = useAppStore((state) => state.user);
   const [session, setSession] = useState<Session>(() => initialSession(config));
   const [active, setActive] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -46,7 +48,7 @@ export default function TestPage() {
     setNotice("");
   }, [config]);
 
-  useEffect(() => { reset(config); }, [config.mode, config.amount, config.language, config.punctuation, config.numbers, config.capitalization, reset]);
+  useEffect(() => { reset(config);   }, [config, reset]);
   useEffect(() => {
     if (!active || session.endedAt) return;
     const timer = window.setInterval(() => {
@@ -100,8 +102,26 @@ export default function TestPage() {
     const best = Math.max(0, ...results.filter((result) => `${result.config.mode}-${result.config.amount}-${result.config.language}` === key).map((result) => result.wpm));
     record.best = record.wpm > best;
     addResult(record);
+    if (user && session.startedAt) {
+      void apiRequest<{ id: string }>("/results", {
+        method: "POST",
+        body: JSON.stringify({
+          config,
+          wpm: metrics.wpm,
+          rawWpm: metrics.rawWpm,
+          accuracy: metrics.accuracy,
+          consistency: metrics.consistency,
+          elapsedMs: metrics.elapsedMs,
+          samples: metrics.samples,
+          keystrokeTimes: session.keystrokes.map((key) => Math.max(0, key.at - session.startedAt!))
+        })
+      }).then(() => setNotice("Result saved to your account"))
+        .catch(() => setNotice("Result kept locally; server sync failed"));
+    }
     // A completed session is persisted exactly once because ending is a one-way state transition.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Session completion is one-way; per-result data is intentionally captured at the transition.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [complete]);
 
   const handleChange = (value: string) => {
@@ -110,6 +130,9 @@ export default function TestPage() {
     const expected = session.words[currentWordIndex] ?? "";
     const now = Date.now();
     const startedAt = session.startedAt ?? now;
+    if (value.length > session.current.length && value.length > expected.length) {
+      value = value.slice(0, expected.length);
+    }
     const newKeys = value.length > session.current.length
       ? value.slice(session.current.length).split("").map((key, index) => ({
           key, at: now + index, correct: key === expected[session.current.length + index]
@@ -127,7 +150,7 @@ export default function TestPage() {
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Tab") { event.preventDefault(); reset(); return; }
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); reset(); return; }
-    if (event.key === " " && config.mode !== "zen") {
+    if (event.key === " ") {
       event.preventDefault();
       const index = session.typed.length;
       const value = session.current;
@@ -136,9 +159,13 @@ export default function TestPage() {
       if ((!stamped && config.difficulty !== "normal") || (config.stopOnError === "word" && stamped !== expected)) return;
       const now = Date.now();
       const next = [...session.typed, stamped];
-      const keys = stamped.length < expected.length && config.difficulty !== "normal"
-        ? [...session.keystrokes, ...expected.slice(stamped.length).split("").map((key) => ({ key, at: now, correct: false }))]
-        : session.keystrokes;
+      const keys = [
+        ...session.keystrokes,
+        { key: " ", at: now, correct: true },
+        ...(stamped.length < expected.length && config.difficulty !== "normal"
+          ? expected.slice(stamped.length).split("").map((key) => ({ key, at: now, correct: false }))
+          : [])
+      ];
       if (config.difficulty === "expert" && stamped !== expected) {
         setSession((current) => ({ ...current, typed: next, current: "", startedAt: current.startedAt ?? now, endedAt: now, keystrokes: keys }));
         setActive(false);
@@ -192,10 +219,28 @@ export default function TestPage() {
         <div aria-hidden="true">{session.words.slice(Math.max(0, session.typed.length - 2), session.typed.length + 36).map((word, visibleIndex) => {
           const index = Math.max(0, session.typed.length - 2) + visibleIndex;
           const typed = session.typed[index] ?? "";
-          return <span className="word" key={`${index}-${word}`}>{[...word].map((char, charIndex) => {
-            const state = charIndex < typed.length ? (typed[charIndex] === char ? "correct" : "incorrect") : index < session.typed.length ? "missed" : "";
-            return <span key={charIndex} className={`char ${state}`}>{char}</span>;
-          })}{index === session.typed.length && <span className="caret" />}</span>;
+          if (index < session.typed.length) {
+            return <span className="word" key={`${index}-${word}`}>{[...word].map((char, charIndex) => {
+              const state = charIndex < typed.length ? (typed[charIndex] === char ? "correct" : "incorrect") : "missed";
+              return <span key={charIndex} className={`char ${state}`}>{char}</span>;
+            })}</span>;
+          }
+          if (index === session.typed.length) {
+            const totalChars = Math.max(word.length, session.current.length);
+            return <span className="word" key={`${index}-${word}`}>{Array.from({ length: totalChars }, (_, charIndex) => {
+              const targetChar = word[charIndex];
+              const typedChar = session.current[charIndex];
+              let state = "";
+              if (charIndex < session.current.length) {
+                state = charIndex >= word.length ? "extra" : typedChar === targetChar ? "correct" : "incorrect";
+              }
+              return <span key={charIndex} className={`char ${state}`}>
+                {charIndex === session.current.length && <span className="caret" />}
+                {charIndex >= word.length ? typedChar : targetChar}
+              </span>;
+            })}{session.current.length >= totalChars && <span className="caret caret-end" />}</span>;
+          }
+          return <span className="word" key={`${index}-${word}`}>{[...word].map((char, charIndex) => <span key={charIndex} className="char">{char}</span>)}</span>;
         })}</div>
         {!active && <div className="focus-overlay"><span>click here or press any key to focus</span></div>}
       </div>

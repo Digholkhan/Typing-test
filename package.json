@@ -1,6 +1,7 @@
 {
   "name": "typeflow",
   "private": true,
+  "type": "module",
   "version": "1.0.0",
   "workspaces": [
     "apps/*",
@@ -12,12 +13,20 @@
     "dev:server": "npm run dev --workspace @typeflow/server",
     "build": "npm run build --workspace @typeflow/shared && npm run build --workspace @typeflow/server && npm run build --workspace @typeflow/web",
     "test": "npm run test --workspace @typeflow/shared && npm run test --workspace @typeflow/web && npm run test --workspace @typeflow/server",
-    "lint": "npm run lint --workspaces --if-present",
+    "lint": "eslint apps/web/src apps/server/src packages/shared/src",
+    "test:e2e": "playwright test",
     "format": "prettier --write ."
   },
   "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.49.1",
     "concurrently": "^9.1.2",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "eslint-plugin-react-refresh": "^0.4.16",
+    "globals": "^15.14.0",
     "prettier": "^3.4.2",
+    "typescript-eslint": "^8.19.0",
     "typescript": "^5.7.2"
   }
 }

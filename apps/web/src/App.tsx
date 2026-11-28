@@ -8,6 +8,7 @@ import SettingsPage from "./pages/SettingsPage";
 import InfoPage from "./pages/InfoPage";
 import { LeaderboardPage, RacePage, StatsPage, AccountPage, NotFoundPage } from "./pages/OtherPages";
 import CommandPalette from "./components/CommandPalette";
+import { apiRequest } from "./api/client";
 
 const themeValues: Record<string, string[]> = {
   midnight: ["#111318", "#e7e9ed", "#626b7a", "#d9dce2", "#e06c75", "#ba5860", "#e2b714"],
@@ -27,6 +28,7 @@ export default function App() {
   const font = useAppStore((state) => state.font);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const navigate = useNavigate();
+  const setUser = useAppStore((state) => state.setUser);
   useEffect(() => {
     const names = ["--bg", "--main", "--sub", "--text", "--error", "--error-extra", "--caret"];
     names.forEach((name, index) => document.documentElement.style.setProperty(name, themeValues[theme]?.[index] ?? themeValues.midnight[index]));
@@ -40,6 +42,11 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  useEffect(() => {
+    apiRequest<{ user: ReturnType<typeof useAppStore.getState>["user"] }>("/auth/me")
+      .then(({ user }) => setUser(user))
+      .catch(() => setUser(null));
+  }, [setUser]);
 
   return <div className="app-shell">
     <header className="topbar">

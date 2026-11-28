@@ -1,5 +1,9 @@
 import http from "node:http";
 import crypto from "node:crypto";
+import path from "node:path";
+import dotenv from "dotenv";
+dotenv.config({ path: path.resolve(process.cwd(), ".env") });
+dotenv.config({ path: path.resolve(process.cwd(), "../../.env") });
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";

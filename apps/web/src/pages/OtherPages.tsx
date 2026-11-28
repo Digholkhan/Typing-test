@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { useAppStore } from "../store/useAppStore";
+import { apiRequest, type AccountUser } from "../api/client";
+import type { FormEvent } from "react";
 
 export function LeaderboardPage() {
   const [period, setPeriod] = useState("daily");
@@ -34,7 +36,39 @@ export function StatsPage() {
 }
 
 export function AccountPage() {
-  return <section className="content-card"><div className="eyebrow">account</div><h1>Guest mode</h1><p className="page-copy" style={{ marginTop: 14 }}>You are practicing locally. Your tests and preferences are saved in this browser. Sign-in is provided by the optional API service.</p><Link className="button" style={{ display: "inline-block", marginTop: 22 }} to="/settings">Manage local data</Link></section>;
+  const user = useAppStore((state) => state.user);
+  const setUser = useAppStore((state) => state.setUser);
+  const [registering, setRegistering] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setMessage("");
+    try {
+      const path = registering ? "/auth/register" : "/auth/login";
+      const data = await apiRequest<{ user: AccountUser }>(path, { method: "POST", body: JSON.stringify({ ...(registering ? { name } : {}), email, password }) });
+      setUser(data.user);
+      setMessage(`Welcome, ${data.user.name}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Account request failed");
+    }
+  };
+  const logout = async () => {
+    try { await apiRequest("/auth/logout", { method: "POST" }); setUser(null); setMessage("Signed out"); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Sign out failed"); }
+  };
+  return <section className="content-card"><div className="eyebrow">account</div><h1>{user ? user.name : "Guest mode"}</h1>
+    <p className="page-copy" style={{ marginTop: 14 }}>{user ? user.email : "Practice locally or sign in to sync results to your account. Guest tests remain available when the server is offline."}</p>
+    {user ? <button className="button" style={{ marginTop: 22 }} onClick={() => void logout()}>Sign out</button> : <form onSubmit={(event) => void submit(event)} className="account-form">
+      {registering && <input aria-label="Name" autoComplete="name" required maxLength={40} placeholder="display name" value={name} onChange={(event) => setName(event.target.value)} />}
+      <input aria-label="Email" type="email" autoComplete="email" required placeholder="email address" value={email} onChange={(event) => setEmail(event.target.value)} />
+      <input aria-label="Password" type="password" autoComplete={registering ? "new-password" : "current-password"} required minLength={registering ? 8 : 1} maxLength={128} placeholder="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+      <div style={{ display: "flex", gap: 9, alignItems: "center" }}><button className="button primary" type="submit">{registering ? "Create account" : "Sign in"}</button><button className="button" type="button" onClick={() => setRegistering((value) => !value)}>{registering ? "I have an account" : "Create account"}</button></div>
+    </form>}
+    <div className="toast" role="status">{message}</div>
+    <Link className="button" style={{ display: "inline-block", marginTop: 12 }} to="/settings">Manage local data</Link></section>;
 }
 
 export function NotFoundPage() {

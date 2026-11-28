@@ -11,14 +11,15 @@ npm run dev
 
 The web app is at `http://localhost:5173`, and the API is at `http://localhost:4000`. The API uses `DATABASE_URL=file:./dev.db` by default. `npm run dev` starts both processes. For a web-only session, run `npm run dev:web`.
 
-For a fresh backend database:
+For a fresh backend database (Prisma runs the seed on the initial migration):
 
 ```sh
 Copy-Item .env.example .env
 npm run db:generate --workspace @typeflow/server
 npm run db:migrate --workspace @typeflow/server
-npm run db:seed --workspace @typeflow/server
 ```
+
+`npm run db:seed --workspace @typeflow/server` can also be run explicitly to add the sample user and results again.
 
 Set a private, random `JWT_SECRET` before deploying. `WEB_ORIGIN` must exactly match the deployed frontend origin. SQLite is the local default; changing the Prisma datasource provider and `DATABASE_URL` to PostgreSQL is the intended production migration path.
 
@@ -28,7 +29,7 @@ Set a private, random `JWT_SECRET` before deploying. `WEB_ORIGIN` must exactly m
 - Keystroke-sensitive typing input, live WPM/accuracy/progress, timer, error and missed-character display, expert/master options, and completion chart.
 - Guest history and settings persisted locally, data JSON export/import, ten included themes, font and language selectors, and keyboard command palette (`Ctrl/⌘+K`).
 - Leaderboard, stats, account, race, about, and not-found routes; service worker shell caching and a PWA manifest.
-- Express REST API with Zod validation, bcrypt passwords, JWT httpOnly cookie, rate limits, secure headers, result bounds, basic timing validation, and Socket.IO race room events.
+- Express REST API with Zod validation, bcrypt passwords, JWT httpOnly cookie, rate limits, secure headers, result bounds, basic timing validation, and Socket.IO race room events. Account sign-in/register and completed-result sync are connected to the web UI when the API is available.
 
 ## Workspace map
 
@@ -65,6 +66,7 @@ flowchart LR
 | `npm run dev:web` / `npm run dev:server` | Start an individual workspace |
 | `npm run build` | Build shared, server, and web packages |
 | `npm test` | Run shared metrics, web component, and API validation tests |
+| `npm run test:e2e` | Run the 15-second Playwright Chromium guest smoke test (`npx playwright install chromium` once) |
 | `npm run lint` | Type-check all workspaces |
 | `npm run db:generate --workspace @typeflow/server` | Generate Prisma client |
 | `npm run db:migrate --workspace @typeflow/server` | Apply local Prisma migration |
@@ -92,4 +94,4 @@ Deploy `apps/web` as a static Vite site to Vercel (build command `npm run build 
 
 ## Notes on scope
 
-Guest mode, typing, local results, settings, and route-level UI run without a backend. The API supports registration/login, result persistence, stats, leaderboard, and theme settings. The race service provides authoritative room membership, readiness, start time, and monotonic progress; race completion persistence and full frontend guest-history import after sign-in are not wired into the UI yet. The shipped word pool is original but compact rather than a curated 200/1000-token frequency corpus, and the quote set is intentionally small. Treat the starter anti-cheat checks as abuse friction, not a proof of honest input. Social login, password reset, account deletion, and deployment secrets/production migrations need deployment-specific work.
+Guest mode, typing, local results, settings, and route-level UI run without a backend. The API supports registration/login, result persistence, stats, leaderboard, and theme settings. The race service provides room membership, readiness, server start time, and monotonic progress, but the race UI is a lightweight join/create shell. Stats and leaderboard UI currently use guest/local summaries or empty states rather than the API; account history import, password reset, and account deletion are not yet surfaced. The shipped original word pools and quote collection are intentionally compact rather than curated corpora. Treat the starter anti-cheat checks as abuse friction, not proof of honest input. PostgreSQL deployment requires switching the Prisma datasource and applying production migrations.
